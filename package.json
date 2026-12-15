@@ -1,0 +1,32 @@
+{
+  "name": "project-shogun",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "node lab/prepare.js && vite --host 127.0.0.1 --port 3000",
+    "build": "node lab/prepare.js && vite build",
+    "bench": "node lab/bench.js",
+    "train": "node lab/train.js",
+    "e2e": "node test/browser.js",
+    "supervised": "node lab/supervised.js",
+    "compare": "node lab/compare.js",
+    "import-pro": "node lab/import-pro.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0-only",
+  "type": "module",
+  "dependencies": {
+    "@mizarjp/yaneuraou.k-p": "^7.6.3-alpha.0",
+    "@mizarjp/yaneuraou.material9": "^7.6.3-alpha.0",
+    "lucide-static": "^1.92.0",
+    "tsshogi": "^2.3.4",
+    "zshogi": "^0.0.7"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.3",
+    "vite": "^8.4.3"
+  }
+}

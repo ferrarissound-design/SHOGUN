@@ -1,0 +1,132 @@
+import { chromium, webkit } from "playwright";
+import assert from "node:assert/strict";
+const browser = await (process.env.WEBKIT ? webkit : chromium).launch(
+  process.env.WEBKIT
+    ? {}
+    : {
+        executablePath: process.env.CHROME || "/usr/bin/chromium",
+        args: ["--no-sandbox"],
+      },
+);
+const url = process.env.URL || "http://localhost:3000/";
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+page.on("console", (m) => {
+  if (m.type() === "error") console.error(m.text().slice(0, 120));
+});
+page.setDefaultTimeout(8000);
+const click = (id) => page.click("#" + id);
+const move = async (a, b) => {
+  for (const t of [a, b]) await page.click('[data-s="' + t + '"]');
+};
+const text = (id) => page.locator("#" + id).innerText();
+const wait = (id, word) =>
+  page.waitForFunction(
+    ([id, w]) => document.getElementById(id).innerText.includes(w),
+    [id, word],
+  );
+async function open() {
+  await page.goto(url);
+  await page.waitForTimeout(1400);
+  await wait("pv", "☗");
+  console.log("engine", await text("details"), await text("stats"));
+}
+try {
+  await open();
+  assert.equal(await page.locator("#board button").count(), 81);
+  assert.equal(await page.locator("#board .piece").count(), 40);
+  if (!process.env.WEBKIT) assert.equal(await text("details"), "やねうら王");
+  await click("hint");
+  await page.waitForSelector(".suggestion");
+  await move("7g", "7f");
+  await wait("count", "2 手");
+  await click("undo");
+  assert.equal(await text("count"), "0 手");
+  await click("newGame");
+  await page.selectOption("#white", "human");
+  await click("start");
+  await move("7g", "7f");
+  await move("3c", "3d");
+  await move("8h", "2b");
+  await click("promote");
+  assert.equal(await page.locator("#south .hand button").count(), 1);
+  await move("3a", "2b");
+  await page.click("#south .hand button");
+  await page.click('[data-s="8h"]');
+  await wait("count", "5 手");
+  await click("save");
+  await click("local");
+  await click("load");
+  await click("saved");
+  await click("first");
+  await click("replay");
+  await page.waitForTimeout(1400);
+  await click("replay");
+  await click("last");
+  await click("research");
+  await click("analyze");
+  await wait("analyze", "全手解析");
+  await click("close");
+  await click("growth");
+  await wait("study", "教師あり学習");
+  await page.click('[data-game="0-0"]');
+  await click("last");
+  await click("newGame");
+  await page.selectOption("#black", "base");
+  await page.selectOption("#white", "human");
+  await page.selectOption("#level", "21");
+  await page.selectOption("#ms", "60000");
+  await click("start");
+  await wait("pv", "☗");
+  await click("resign");
+  await wait("resign", "再開");
+  assert.equal(await text("count"), "0 手");
+  await click("newGame");
+  await page.selectOption("#level", "10");
+  await page.selectOption("#ms", "500");
+  await page.selectOption("#black", "study");
+  await page.selectOption("#white", "base");
+  await click("start");
+  await wait("count", "2 手");
+  await click("resign");
+  await wait("resign", "再開");
+  for (const width of [320, 390, 768, 912, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "overflow " + width,
+    );
+  }
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+  });
+  const mobile = await context.newPage();
+  mobile.on("console", (m) => console.log("mobile", m.text().slice(0, 180)));
+  await mobile.addInitScript(() => {
+    Object.defineProperty(window, "SharedArrayBuffer", { value: undefined });
+  });
+  await mobile.goto(url);
+  await mobile.waitForFunction(
+    () => document.querySelector("#pv").innerText.includes("☗"),
+    null,
+    { timeout: 10000 },
+  );
+  assert.equal(await mobile.innerText("#details"), "Z Shogi");
+  await mobile.tap('[data-s="7g"]');
+  await mobile.tap('[data-s="7f"]');
+  await mobile.waitForFunction(
+    () => document.querySelector("#count").innerText === "2 手",
+    null,
+    { timeout: 8000 },
+  );
+  assert.deepEqual(errors, []);
+  console.log("Browser checks passed");
+} finally {
+  console.log(errors, await text("count"), await text("details"));
+  await browser.close();
+}

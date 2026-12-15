@@ -1,0 +1,77 @@
+[
+  {
+    "trial": 1,
+    "training": 2,
+    "pairs": 2,
+    "limit": 190,
+    "cap": 120,
+    "teacherGames": 3,
+    "errors": 165,
+    "stats": {
+      "moves": 221,
+      "depth": 0.5,
+      "nps": 23513.6,
+      "ms": 4.4
+    },
+    "wins": 0,
+    "draws": 2,
+    "losses": 2,
+    "rate": 0.25,
+    "deltaElo": -191,
+    "better": 0,
+    "worse": 2,
+    "p": 1,
+    "alpha": 0.025,
+    "accepted": false
+  },
+  {
+    "trial": 2,
+    "training": 2,
+    "pairs": 2,
+    "limit": 900,
+    "cap": 120,
+    "teacherGames": 3,
+    "errors": 142,
+    "stats": {
+      "moves": 142,
+      "depth": 1.2,
+      "nps": 40914.7,
+      "ms": 26.8
+    },
+    "wins": 0,
+    "draws": 1,
+    "losses": 3,
+    "rate": 0.125,
+    "deltaElo": -338,
+    "better": 0,
+    "worse": 2,
+    "p": 1,
+    "alpha": 0.008333333333333333,
+    "accepted": false
+  },
+  {
+    "trial": 3,
+    "training": 2,
+    "pairs": 2,
+    "limit": 900,
+    "cap": 120,
+    "teacherGames": 3,
+    "errors": 104,
+    "stats": {
+      "moves": 146,
+      "depth": 1.4,
+      "nps": 48300.9,
+      "ms": 24
+    },
+    "wins": 3,
+    "draws": 0,
+    "losses": 1,
+    "rate": 0.75,
+    "deltaElo": 191,
+    "better": 1,
+    "worse": 0,
+    "p": 0.5,
+    "alpha": 0.004166666666666667,
+    "accepted": false
+  }
+]

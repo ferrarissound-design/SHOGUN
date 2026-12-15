@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/engine/
+private/
+*.kif
+*.ki2
+*.csa
+*.kifu
+*.log
