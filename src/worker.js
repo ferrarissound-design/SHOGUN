@@ -6,9 +6,14 @@ self.onmessage = async ({ data }) => {
     const report = (info) => postMessage({ info });
     if (["custom", "study", "continued"].includes(data.engine)) {
       postMessage({ ready: true });
-      postMessage({
-        result: search(data.sfen, { ...data, ...data.model, report }),
+      const discouraged = [];
+      const result = search(data.sfen, {
+        ...data,
+        ...data.model,
+        report,
+        discouraged,
       });
+      postMessage({ result: { ...result, discouraged } });
       return;
     }
     if (data.engine !== "z") throw Error("Unknown engine");

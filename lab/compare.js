@@ -14,7 +14,8 @@ const pairs = extend ? 20 : 12,
   initialSeed = extend ? 728319 : 417733,
   trial = extend ? 5 : 4;
 validateResearch(model);
-const options = { limit: 900, random: () => 0 };
+// Reproduce the original published model trials with their history-free search.
+const options = { recent: null, limit: 900, random: () => 0 };
 const games = [],
   seen = new Set();
 let seed = initialSeed;

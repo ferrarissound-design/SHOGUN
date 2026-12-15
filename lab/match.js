@@ -1,9 +1,9 @@
-import { ending, legal, restore, play } from "../src/game.js";
+import { recentPlay, ending, legal, restore, play } from "../src/game.js";
 import { search } from "../src/search.js";
 export const native =
   (model = {}) =>
   (r, ms) =>
-    search(r.position.sfen, { ms, ...model });
+    search(r.position.sfen, { ms, recent: recentPlay(r), ...model });
 export const external = (e) => (r, ms) => e.go({ position: r.usi, ms });
 export async function match(black, white, opening, ms, cap = 200) {
   const r = restore(opening),

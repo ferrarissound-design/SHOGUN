@@ -1,4 +1,4 @@
-import { Square, handPieceTypes, Position } from "tsshogi";
+import { reverseColor, Square, handPieceTypes, Position } from "tsshogi";
 import { legal, side } from "./game.js";
 const value = {
   pawn: 100,
@@ -86,9 +86,34 @@ const rank = (m) =>
   (value[m.capturedPieceType] || 0) * 16 +
   (m.promote ? 3000 : 0) -
   (m.capturedPieceType ? value[m.pieceType] : 0);
+// Root only. The candidate has already been played. Do not forbid sacrifices.
+function repetitionCost(p, m, recent, avoidDraw) {
+  if (p.checked) return 0;
+  const lost = recent.lostPawns;
+  if (
+    m.usi.startsWith("P*") &&
+    (lost.includes(m.usi) || lost.length >= 2) &&
+    p.board.hasPower(m.to, p.color) &&
+    !p.board.hasPower(m.to, reverseColor(p.color)) &&
+    legal(p, true).some((reply) => reply.to.usi === m.to.usi)
+  ) {
+    return lost.includes(m.usi) ? 135 : 70;
+  }
+  if (
+    !avoidDraw ||
+    m.capturedPieceType ||
+    m.promote ||
+    !(m.from instanceof Square)
+  )
+    return 0;
+  const key = p.sfen;
+  return 30 * recent.positions.filter((sfen) => sfen === key).length;
+}
 export function search(
   sfen,
   {
+    recent,
+    discouraged,
     ms = 300,
     maxDepth = 40,
     weights = base,
@@ -105,17 +130,11 @@ export function search(
   let nodes = 0,
     best,
     initial = legal(p);
+  const costs = new Map();
+  const useHistory =
+    recent?.positions.length && !p.checked && initial.length > 1;
+  const avoidDraw = useHistory && evaluate(p, weights) * side(p.color) >= 0;
   const known = book[p.sfen];
-  if (known && initial.some((m) => m.usi === known))
-    return {
-      move: known,
-      pv: [known],
-      book: true,
-      cp: evaluate(p, weights) * side(p.color),
-      depth: 0,
-      nodes,
-      nps: 0,
-    };
   function visit(depth, alpha, beta, ply) {
     if (
       ++nodes > limit ||
@@ -147,10 +166,14 @@ export function search(
     const low = alpha;
     for (const m of moves) {
       p.doMove(m, { ignoreValidation: true });
-      const child = visit(depth - 1, -beta, -alpha, ply + 1);
+      // The adjusted root score is -child.score - cost, so shift the child window too.
+      const cost = ply === 0 ? costs.get(m.usi) || 0 : 0;
+      const child = visit(depth - 1, -beta - cost, -alpha - cost, ply + 1);
       p.undoMove(m);
-      if (-child.score > score) {
-        score = -child.score;
+      const adjusted =
+        -child.score - (Math.abs(child.score) > 29000 ? 0 : cost);
+      if (adjusted > score) {
+        score = adjusted;
         pv = [m.usi, ...child.pv];
       }
       alpha = Math.max(alpha, score);
@@ -167,6 +190,10 @@ export function search(
   for (const m of initial) {
     p.doMove(m, { ignoreValidation: true });
     const mate = p.checked && !legal(p).length;
+    if (useHistory) {
+      const cost = repetitionCost(p, m, recent, avoidDraw);
+      if (cost) costs.set(m.usi, cost);
+    }
     p.undoMove(m);
     if (mate)
       return {
@@ -178,6 +205,17 @@ export function search(
         nps: 0,
       };
   }
+  discouraged?.push(...costs.keys());
+  if (known && !costs.has(known) && initial.some((m) => m.usi === known))
+    return {
+      move: known,
+      pv: [known],
+      book: true,
+      cp: evaluate(p, weights) * side(p.color),
+      depth: 0,
+      nodes,
+      nps: 0,
+    };
   for (let d = 1; d <= maxDepth; d++) {
     try {
       const { score, pv } = visit(d, -Infinity, Infinity, 0);
@@ -197,7 +235,9 @@ export function search(
       break;
     }
   }
-  const move = initial[Math.floor(random() * initial.length)]?.usi;
+  const safe = initial.filter((m) => !costs.has(m.usi));
+  const pool = safe.length ? safe : initial;
+  const move = pool[Math.floor(random() * pool.length)]?.usi;
   return (
     best || {
       move,

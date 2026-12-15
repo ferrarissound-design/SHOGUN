@@ -15,6 +15,7 @@ import {
 } from "tsshogi";
 import {
   legal,
+  recentPlay,
   names,
   ending,
   parseGame,
@@ -432,6 +433,7 @@ function request(record, engine, ms, level = 21) {
     engine,
     ms,
     level,
+    recent: recentPlay(record),
     sfen: record.position.sfen,
     position: record.usi,
     model:
@@ -516,7 +518,11 @@ async function schedule(forceHint = false) {
   }
   let player = data.engine;
   if (level < 10 && Math.random() < (10 - level) / 12) {
-    m = moves[Math.floor(Math.random() * moves.length)];
+    const alternatives = moves.filter(
+      (x) => !data.discouraged?.includes(x.usi),
+    );
+    const pool = alternatives.length ? alternatives : moves;
+    m = pool[Math.floor(Math.random() * pool.length)];
     player = "random";
   }
   commit(m, player);

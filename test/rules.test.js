@@ -160,3 +160,52 @@ test("追加学習の検証集合と公開対局集計", () => {
     validateComparison({ ...match, accepted: !match.accepted }),
   );
 });
+import { recentPlay } from "../src/game.js";
+test("自動対局で歩を続けて失った局面では、同じ無防備な歩打ちを避ける", () => {
+  const r = restore(
+    ["P*8h", "7i8h", "P*8f", "8g8f", "P*8g", "8h8g"],
+    "+B1s2gbn1/4gk2l/3pspp1p/4r2p1/1N7/2S2P3/1P1Pp1P1P/L2R1G3/2G1K1SNL w NL3P4p 1",
+  );
+  const recent = recentPlay(r);
+  assert.deepEqual(recent.lostPawns, ["P*8g", "P*8f", "P*8h"]);
+  const options = {
+    weights: JSON.parse(readFileSync("results/continued.json")).weights,
+    ms: Infinity,
+    limit: 900,
+    random: () => 0,
+  };
+  const sfen = r.position.sfen;
+  assert.equal(search(sfen, options).move, "P*8h");
+  const result = search(sfen, { ...options, recent });
+  assert.notEqual(result.move, "P*8h");
+  assert(has(sfen, result.move));
+  r.goto(0);
+  assert.deepEqual(recentPlay(r).lostPawns, []);
+});
+test("王手・合駒・守りのある歩打ちは繰り返しでも除外しない", () => {
+  for (const [sfen, move] of [
+    ["4k4/9/9/9/9/9/9/9/4K4 b P 1", "P*5b"],
+    ["4k4/9/9/4r4/9/9/9/9/4K4 b P 1", "P*5f"],
+    ["4k4/9/9/4r4/9/9/4G4/9/4K4 b P 1", "P*5f"],
+  ]) {
+    const recent = { positions: [sfen], lostPawns: [move] };
+    const result = search(sfen, { recent, book: { [sfen]: move } });
+    assert.equal(result.book, true);
+    assert.equal(result.move, move);
+  }
+});
+test("互角で同じ局面に戻る定跡を優先せず、詰みを優先する", () => {
+  const r = restore(["5i4i", "5a4a", "4i5i"], "4k4/9/9/9/9/9/9/9/4K4 b - 1");
+  const key = r.position.sfen;
+  const result = search(key, {
+    recent: recentPlay(r),
+    book: { [key]: "4a5a" },
+    maxDepth: 1,
+  });
+  assert(!result.book);
+  const mate = "4k4/9/4G4/9/9/9/9/9/K8 b G 1";
+  assert.equal(
+    search(mate, { recent: recentPlay(r), book: { [mate]: "9i8i" } }).move,
+    "G*5b",
+  );
+});

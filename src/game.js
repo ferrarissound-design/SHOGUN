@@ -51,6 +51,28 @@ export function legal(p, tactical = false) {
     }
   return out;
 }
+// Walk only the active line, including when resuming a saved game.
+export function recentPlay(record) {
+  const positions = [],
+    lostPawns = [];
+  for (
+    let reply = record.current;
+    reply?.prev && positions.length < 8;
+    reply = reply.prev.prev
+  ) {
+    const own = reply.prev;
+    positions.push(own.sfen);
+    if (
+      own.move?.usi?.startsWith("P*") &&
+      reply.move?.capturedPieceType === "pawn" &&
+      reply.move.to.usi === own.move.to.usi &&
+      !own.isCheck &&
+      !own.prev?.isCheck
+    )
+      lostPawns.push(own.move.usi);
+  }
+  return { positions, lostPawns };
+}
 export function ending(r, moves = legal(r.position)) {
   const p = r.position;
   if (r.repetition) {
