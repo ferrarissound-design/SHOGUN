@@ -3,6 +3,7 @@ export const engineNames = {
   z: "Z Shogi",
   custom: "SHOGUN",
   study: "SHOGUN 研究版",
+  continued: "SHOGUN 追加学習版",
 };
 export const supportsYane =
   !!self.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined";

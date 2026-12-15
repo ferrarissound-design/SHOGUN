@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chromium, webkit } from "playwright";
 import assert from "node:assert/strict";
 const browser = await (process.env.WEBKIT ? webkit : chromium).launch(
@@ -45,6 +46,9 @@ try {
           );
           return;
         }
+        if (["study", "continued"].includes(request.engine))
+          (window.weightsByEngine ??= {})[request.engine] =
+            request.model.weights;
         super.postMessage(request);
       }
     };
@@ -119,6 +123,28 @@ try {
   );
   assert.deepEqual(game.movePlayers.slice(0, 2), ["study", "yane"]);
   assert.equal(game.config.white, "yane");
+  await click("newGame");
+  await page.selectOption("#black", "continued");
+  await page.selectOption("#white", "study");
+  await click("start");
+  await wait("count", "2 手");
+  await click("resign");
+  await wait("resign", "再開");
+  const weights = await page.evaluate(() => window.weightsByEngine);
+  for (const [engine, file] of [
+    ["study", "research"],
+    ["continued", "continued"],
+  ])
+    assert.deepEqual(
+      weights[engine],
+      JSON.parse(readFileSync("results/" + file + ".json")).weights,
+    );
+  assert.deepEqual(
+    await page.evaluate(() =>
+      JSON.parse(localStorage["shogun-current"]).movePlayers.slice(0, 2),
+    ),
+    ["continued", "study"],
+  );
   for (const width of [320, 390, 768, 912, 1366]) {
     await page.setViewportSize({ width, height: 844 });
     assert(

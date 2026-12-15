@@ -1,0 +1,59 @@
+{
+  "weights": {
+    "material": 60,
+    "reserve": 64.8,
+    "advance": 6.43,
+    "shield": 32.41,
+    "pressure": 11.26,
+    "center": 3.58,
+    "shelter": 43.84,
+    "open": 25.95
+  },
+  "train": {
+    "games": 75,
+    "oui": 60,
+    "kisei": 15,
+    "positions": 8963,
+    "engineLabels": 4480
+  },
+  "test": {
+    "games": 16,
+    "oui": 9,
+    "kisei": 7,
+    "positions": 1377,
+    "engineLabels": 229
+  },
+  "baseline": {
+    "nll": 4.6032,
+    "top1": 19.57,
+    "maeCp": 417.4
+  },
+  "candidate": {
+    "nll": 4.6042,
+    "top1": 19.57,
+    "maeCp": 415.9
+  },
+  "tactics": [
+    {
+      "positions": 2250,
+      "check": 0.8,
+      "drop": 1.9,
+      "capture": 8.2,
+      "promote": 1.5
+    },
+    {
+      "positions": 3745,
+      "check": 3.5,
+      "drop": 18.6,
+      "capture": 30.4,
+      "promote": 7
+    },
+    {
+      "positions": 2968,
+      "check": 16.9,
+      "drop": 32.6,
+      "capture": 40.2,
+      "promote": 11.8
+    }
+  ]
+}

@@ -74,3 +74,45 @@ export function validateHistory(rows) {
     );
   }
 }
+
+export function validateComparison(report) {
+  const { candidate, original, accepted, deltaElo, ...summary } = report;
+  for (const metrics of [candidate, original])
+    scalars(metrics, ["moves", "depth", "nps", "ms"], 1e12);
+  assert.equal(typeof accepted, "boolean");
+  assert(deltaElo === null || Number.isFinite(deltaElo));
+  scalars(
+    summary,
+    [
+      "pairs",
+      "limit",
+      "cap",
+      "seed",
+      "trial",
+      "wins",
+      "losses",
+      "draws",
+      "rate",
+      "better",
+      "worse",
+      "p",
+      "alpha",
+    ],
+    1e12,
+  );
+  assert.equal(
+    summary.wins + summary.draws + summary.losses,
+    2 * summary.pairs,
+  );
+  assert.equal(
+    summary.rate,
+    (summary.wins + summary.draws / 2) / (2 * summary.pairs),
+  );
+  assert.equal(summary.alpha, 0.05 / (summary.trial * (summary.trial + 1)));
+  assert.equal(
+    accepted,
+    summary.better + summary.worse >= 10 &&
+      summary.rate > 0.5 &&
+      summary.p < summary.alpha,
+  );
+}

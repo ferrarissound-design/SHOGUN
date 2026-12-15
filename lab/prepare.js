@@ -9,11 +9,15 @@ import {
   validateResearch,
   validateChampion,
   validateHistory,
+  validateComparison,
 } from "./validate.js";
 import assert from "node:assert/strict";
 validateHistory(JSON.parse(readFileSync("public/history.json")));
 validateChampion(JSON.parse(readFileSync("public/model.json")));
 validateResearch(JSON.parse(readFileSync("results/research.json")));
+validateResearch(JSON.parse(readFileSync("results/continued.json")));
+for (const name of ["comparison", "continued-match"])
+  validateComparison(JSON.parse(readFileSync("results/" + name + ".json")));
 const allowed = new Set([
   "GPL.txt",
   "Yuji-OFL.txt",
@@ -42,6 +46,7 @@ for (const [dir, names] of Object.entries({
     "project.tar.gz",
     "usi.js",
     "research.json",
+    "continued.json",
     "data-use.md",
     "bench.json",
     "yaneuraou.k-p.js",
@@ -114,6 +119,8 @@ execFileSync("tar", [
   "public/GPL.txt",
   "public/source",
   "results/research.json",
+  "results/continued.json",
+  "results/continued-match.json",
   "results/comparison.json",
   "DATA-USE.md",
   "results/bench.json",
@@ -129,3 +136,5 @@ copyFileSync("results/bench.json", "public/engine/bench.json");
 
 copyFileSync("results/research.json", "public/engine/research.json");
 copyFileSync("DATA-USE.md", "public/engine/data-use.md");
+
+copyFileSync("results/continued.json", "public/engine/continued.json");

@@ -11,6 +11,12 @@ import { base, features } from "../src/search.js";
 import { legal, side } from "../src/game.js";
 import { engine } from "./engine.js";
 import { validateResearch } from "./validate.js";
+const extend = process.argv.includes("--extend");
+const output = extend ? "continued" : "research";
+const previous = extend
+  ? JSON.parse(readFileSync("results/research.json"))
+  : null;
+if (extend) validateResearch(previous);
 const root = "private/pro";
 mkdirSync(root, { recursive: true, mode: 0o700 });
 const records = readdirSync(root)
@@ -52,11 +58,12 @@ const tactics = Array.from({ length: 3 }, () => ({
   capture: 0,
   promote: 0,
 }));
-const teacher = await engine();
+let teacher = await engine();
 const clip = (x, max) => Math.max(-max, Math.min(max, x));
 async function samples(group, holdout) {
   const rows = [];
   for (const { moves, winner } of group) {
+    if (extend) console.log("Game", games.size + 1);
     const digest = moves.join(" ");
     if (games.has(digest)) throw Error("Duplicate record");
     games.add(digest);
@@ -84,10 +91,11 @@ async function samples(group, holdout) {
         return a;
       });
       let cp = null;
-      if (i % 6 === 0) {
+      // Alternate sides in each four-ply block. Keep the original test sampling.
+      if (extend && !holdout ? i % 4 === 0 || i % 4 === 3 : i % 6 === 0) {
         const info = await teacher.go({
           position: "position sfen " + key,
-          depth: 4,
+          depth: extend && !holdout ? 5 : 4,
         });
         if (Number.isFinite(info.cp)) cp = clip((sign * info.cp) / 100, 15);
       }
@@ -108,6 +116,10 @@ async function samples(group, holdout) {
 let train, test;
 try {
   train = await samples(trainGames, false);
+  if (extend) {
+    teacher.terminate();
+    teacher = await engine();
+  }
   test = await samples(testGames, true);
 } finally {
   teacher.terminate();
@@ -152,13 +164,20 @@ function measure(rows, w, grad) {
     maeCp: +((100 * mae) / labels).toFixed(1),
   };
 }
-let w = scale.map(() => 1);
-for (let epoch = 0; epoch < 45; epoch++) {
+const start = keys.map((k, i) => (extend ? previous.weights[k] / scale[i] : 1));
+let w = start;
+for (let epoch = 0; epoch < (extend ? 60 : 45); epoch++) {
   const g = w.map(() => 0);
   measure(train, w, g);
   w = w.map(
     (v, i) =>
-      1 + clip(v - 1 - 0.075 * (g[i] / train.length + 0.08 * (v - 1)), 0.4),
+      1 +
+      clip(
+        v -
+          1 -
+          (extend ? 0.035 : 0.075) * (g[i] / train.length + 0.08 * (v - 1)),
+        0.4,
+      ),
   );
 }
 const weights = Object.fromEntries(
@@ -175,10 +194,7 @@ const result = {
   weights,
   train: summary(trainGames, train),
   test: summary(testGames, test),
-  baseline: measure(
-    test,
-    scale.map(() => 1),
-  ),
+  baseline: measure(test, start),
   candidate: measure(
     test,
     keys.map((k, i) => weights[k] / scale[i]),
@@ -194,8 +210,8 @@ const result = {
   })),
 };
 validateResearch(result);
-writeFileSync("private/research.tmp", JSON.stringify(result, null, 2) + "\n", {
+writeFileSync(`private/${output}.tmp`, JSON.stringify(result, null, 2) + "\n", {
   mode: 0o600,
 });
-renameSync("private/research.tmp", "private/research.json");
+renameSync(`private/${output}.tmp`, `private/${output}.json`);
 console.log(result);

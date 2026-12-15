@@ -143,3 +143,20 @@ test("公開モデルに棋譜・定跡・余分な属性を含めない", () =>
     report.train.positions,
   );
 });
+import { validateComparison } from "../lab/validate.js";
+test("追加学習の検証集合と公開対局集計", () => {
+  const original = JSON.parse(readFileSync("results/research.json"));
+  const next = JSON.parse(readFileSync("results/continued.json"));
+  validateResearch(next);
+  assert.deepEqual(next.test, original.test);
+  assert.deepEqual(next.tactics, original.tactics);
+  assert.equal(next.train.positions, original.train.positions);
+  assert(next.train.engineLabels > original.train.engineLabels);
+  assert.notDeepEqual(next.weights, original.weights);
+  const match = JSON.parse(readFileSync("results/continued-match.json"));
+  validateComparison(match);
+  assert.throws(() => validateComparison({ ...match, games: [] }));
+  assert.throws(() =>
+    validateComparison({ ...match, accepted: !match.accepted }),
+  );
+});

@@ -1,3 +1,5 @@
+import continued from "../results/continued.json";
+import rematch from "../results/continued-match.json";
 import comparison from "../results/comparison.json";
 import researchData from "../results/research.json";
 import {
@@ -432,7 +434,12 @@ function request(record, engine, ms, level = 21) {
     level,
     sfen: record.position.sfen,
     position: record.usi,
-    model: engine === "study" ? { weights: researchData.weights } : model,
+    model:
+      engine === "continued"
+        ? { weights: continued.weights }
+        : engine === "study"
+          ? { weights: researchData.weights }
+          : model,
     maxDepth: level === 21 ? 40 : Math.ceil(level / 2),
     limit: level === 21 ? Infinity : Math.round(45 * 1.58 ** level),
   };
@@ -621,6 +628,7 @@ function setup() {
     ["z", "Z Shogi"],
     ["custom", "SHOGUN（独自AI）"],
     ["study", "研究版（プロ棋譜学習）"],
+    ["continued", "追加学習版（試験中）"],
   ];
   modal(
     "新規対局",
@@ -921,7 +929,14 @@ $("growth").onclick = async () => {
   <tr><td>平均絶対誤差</td><td>${d.baseline.maeCp} cp</td><td>${d.candidate.maeCp} cp</td></tr></table>
   <p>一致率は各合法手を1手先の静的評価で順位付けした結果です。誤差はやねうら王の評価値との差です。対戦勝率とは別の指標です。</p>
   <table><tr><th>手数</th><th>王手</th><th>駒取り</th><th>駒打ち</th><th>成り</th></tr>${d.tactics.map((t, i) => `<tr><td>${["1〜30", "31〜80", "81〜"][i]}</td>${[t.check, t.capture, t.drop, t.promote].map((n) => `<td>${n}%</td>`).join("")}</tr>`).join("")}</table>
-  <p>学習局の各手数帯での発生率。複数該当を含みます。</p><a href="./engine/research.json" download>重みと集計値</a> ・ <a href="./engine/data-use.md" download>出典と利用条件</a>`;
+  <p>学習局の各手数帯での発生率。複数該当を含みます。</p><a href="./engine/research.json" download>重みと集計値</a> ・ <a href="./engine/data-use.md" download>出典と利用条件</a>
+  <h3>研究版の追加学習</h3>
+  <p>同じ75局からやねうら王の教師評価を ${continued.train.engineLabels.toLocaleString("ja-JP")} 件作り、研究版から60周追加学習しました。新規対局で「追加学習版」を選べます。</p>
+  <table><tr><th>同条件での再評価</th><th>研究版</th><th>追加学習版</th></tr>
+  <tr><td>実戦手との一致率</td><td>${continued.baseline.top1}%</td><td>${continued.candidate.top1}%</td></tr>
+  <tr><td>平均絶対誤差</td><td>${continued.baseline.maeCp} cp</td><td>${continued.candidate.maeCp} cp</td></tr></table>
+  <p>検証前に教師AIを再起動したため、前回の集計とは評価値が少し異なります。追加学習版から見て研究版に ${rematch.wins}勝${rematch.draws}分${rematch.losses}敗（${rematch.pairs}組、先後交替、各手${rematch.limit}局面上限）。${rematch.accepted ? "採用基準を満たしました。" : "棋力向上は確認できていません。現行研究版を維持します。"}</p>
+  <a href="./engine/continued.json" download>追加学習版の重みと集計値</a>`;
   const container = $("benchmark");
   try {
     const data = await fetch("./engine/bench.json").then((r) => r.json());

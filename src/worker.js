@@ -4,7 +4,7 @@ let z;
 self.onmessage = async ({ data }) => {
   try {
     const report = (info) => postMessage({ info });
-    if (["custom", "study"].includes(data.engine)) {
+    if (["custom", "study", "continued"].includes(data.engine)) {
       postMessage({ ready: true });
       postMessage({
         result: search(data.sfen, { ...data, ...data.model, report }),
