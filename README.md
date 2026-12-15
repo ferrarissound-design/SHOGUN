@@ -1,4 +1,6 @@
-# PROJECT SHOGUN
+# SHOGUN
+
+**[PROJECT SHOGUN で対局する](https://ferrarissound-design.github.io/SHOGUN/)**
 
 ブラウザで将棋を指し、PCで独自AIを学習・検証する研究用ゲームです。対局中の計算は端末内で完結します。有料API、ログイン、推論サーバーは不要です。
 
@@ -142,7 +144,9 @@ WEBKIT=1 npm run e2e
 
 URL 環境変数でサブディレクトリを含むテスト先を指定できます。テストはChromiumとLinux版WebKitで実行しました。320〜1366pxの表示幅、タッチ操作、AI応手、持ち駒、成り、再生、全手解析、AI同士の停止、最強60秒設定の中断、単一スレッド代替を確認します。iPhone実機の熱、電池消費、長時間連続対局、Safariのタブ破棄は未検証です。
 
-GitHub Pagesには `.github/workflows/pages.yml` が main 更新時にテスト・ビルドした dist のみを配信します。所有者のPCで GitHub CLI を認証し、作成・Pages・workflow の権限がある場合は `bash lab/publish.sh` で公開できます。このコマンドはログイン中の個人アカウントに公開リポジトリ project-shogun を作成し、Pagesを有効化してmainをpushします。既存の同名リポジトリがあれば公開設定を確認し、強制pushは行いません。手動の場合は空の公開リポジトリを用意し、Settings → Pages → Source で GitHub Actions を選び、mainをpushしてください。
+[GitHub Pages](https://ferrarissound-design.github.io/SHOGUN/) は `main` のルートを配信します。`index.html` は `dist/` の対局室へ転送します。開発時は `game.html` を編集し、`npm run build` で配信版を更新してください。変更したソースと `dist/` を同時にコミットして main へ push すると、GitHub Pages が更新されます。GitHub Actions でテストと再ビルドを行います。
+
+公開用には main のみを使います。非公開のデータや旧履歴を送らないでください。認証済みの所有者は `bash lab/publish.sh` で既存の SHOGUN リポジトリに main を送れます。
 
 ## ライセンス
 

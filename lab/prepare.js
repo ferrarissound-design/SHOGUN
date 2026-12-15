@@ -80,10 +80,22 @@ writeFileSync(
 execFileSync("tar", [
   "czf",
   "public/engine/project.tar.gz",
+  ...(process.platform === "linux"
+    ? [
+        "--sort=name",
+        "--mtime=@0",
+        "--owner=0",
+        "--group=0",
+        "--numeric-owner",
+        "--mode=u+rwX,go+rX,go-w",
+      ]
+    : []),
   "src",
   "lab",
   "test",
   "index.html",
+  "game.html",
+  ".nojekyll",
   "package.json",
   "package-lock.json",
   "vite.config.js",

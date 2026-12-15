@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#111213" />
+    <link rel="icon" href="data:," />
+    <title>PROJECT SHOGUN ｜ 将棋対局室</title>
+    <script type="module" crossorigin src="./assets/index-CZ0fsrU2.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CP7BZBV2.css">
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <div class="brand">
+          <svg
+            class="mon"
+            viewBox="0 0 60 60"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <circle
+              cx="30"
+              cy="30"
+              r="28"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+            />
+            <g id="petal">
+              <path d="M30 27 24 10 30 5 36 10ZM24 21 17 10 22 10 26 22Z" />
+            </g>
+            <use href="#petal" transform="rotate(45 30 30)" />
+            <use href="#petal" transform="rotate(90 30 30)" />
+            <use href="#petal" transform="rotate(135 30 30)" />
+            <use href="#petal" transform="rotate(180 30 30)" />
+            <use href="#petal" transform="rotate(225 30 30)" />
+            <use href="#petal" transform="rotate(270 30 30)" />
+            <use href="#petal" transform="rotate(315 30 30)" />
+            <circle cx="30" cy="30" r="5" stroke="#121212" stroke-width="2" />
+          </svg>
+          <div><small>PROJECT</small>SHOGUN</div>
+        </div>
+        <nav>
+          <button id="room" class="active" data-i="swords">対局室</button
+          ><button id="research" data-i="book-open">棋譜研究</button
+          ><button id="growth" data-i="chart-no-axes-combined">成長記録</button>
+        </nav>
+        <div class="tools">
+          <button id="sound" title="効果音" data-i="volume-2"></button
+          ><button id="settings" title="設定" data-i="settings"></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section id="table">
+        <div id="north" class="player"></div>
+        <div id="wood">
+          <div id="files"></div>
+          <div id="ranks"></div>
+          <div id="board" aria-label="将棋盤"></div>
+        </div>
+        <div id="south" class="player"></div>
+      </section>
+      <aside>
+        <section class="panel analysis">
+          <h2>
+            <span data-i="activity">AI 形勢分析</span
+            ><button id="details" title="探索の詳細"></button>
+          </h2>
+          <div class="pad">
+            <div id="odds"></div>
+            <div id="bar"><div></div></div>
+            <div id="balance"></div>
+            <div class="line">
+              <span>読み筋</span>
+              <div id="pv"></div>
+            </div>
+            <div id="stats"></div>
+          </div>
+        </section>
+        <section class="panel moves">
+          <h2>
+            <span data-i="scroll-text">棋譜 <small id="count"></small></span
+            ><span
+              ><button id="load" title="棋譜を開く" data-i="upload"></button
+              ><button id="save" title="棋譜を保存" data-i="download"></button
+            ></span>
+          </h2>
+          <div id="list"></div>
+          <div id="controls">
+            <button title="初手に戻る" data-i="skip-back" id="first"></button
+            ><button title="前の手" data-i="step-back" id="prev"></button
+            ><button title="再生" data-i="play" id="replay"></button
+            ><button title="次の手" data-i="step-forward" id="next"></button
+            ><button title="最終手" data-i="skip-forward" id="last"></button>
+          </div>
+        </section>
+        <div id="actions">
+          <button id="hint" data-i="lightbulb">ヒント</button
+          ><button id="undo" data-i="undo-2">待った</button
+          ><button id="resign" data-i="flag">投了</button>
+        </div>
+        <button id="newGame" class="primary" data-i="plus">新規対局</button>
+      </aside>
+    </main>
+    <div id="toast" role="status" hidden></div>
+    <dialog><div id="modal"></div></dialog>
+    <input id="file" type="file" accept=".kif,.kifu,.csa,.ki2,.txt" hidden />
+  </body>
+</html>
