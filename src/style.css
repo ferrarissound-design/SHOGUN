@@ -187,8 +187,9 @@ main {
   min-width: 0;
 }
 .player {
+  flex-wrap: wrap;
   min-height: 56px;
-  gap: 17px;
+  gap: 5px 17px;
   justify-content: space-between;
 }
 .person {
@@ -254,12 +255,11 @@ main {
   padding: 0 13px;
   color: var(--muted);
   font-size: 12px;
-  min-width: 0;
-  flex: 1;
-  max-width: 55%;
+  flex: 1 0 auto;
+  min-width: max-content;
   white-space: nowrap;
 }
-.hand span {
+.hand > .hand-label {
   padding-right: 12px;
   margin-right: 7px;
   border-right: 1px solid #ffffff20;
@@ -271,20 +271,21 @@ main {
   padding-right: 33px;
 }
 .hand button {
-  flex: 1;
-  min-width: 0;
-  max-width: 34px;
+  flex: none;
+  width: 40px;
+  height: 44px;
   position: relative;
 }
 .hand b {
   position: absolute;
-  bottom: -3px;
-  right: -3px;
+  bottom: 0;
+  right: 0;
   color: white;
   background: #252326;
   border-radius: 20px;
   padding: 0 4px;
-  font-size: 10px;
+  font: 600 12px/17px sans-serif;
+  box-shadow: 0 0 0 1px #e6c080;
 }
 #wood {
   position: relative;
@@ -441,13 +442,15 @@ main {
   color: #aa2616;
 }
 .hand .piece {
-  width: 100%;
+  width: 32px;
   filter: drop-shadow(1px 2px 1px #0006);
-  container-type: inline-size;
 }
 .hand .piece strong {
-  font-size: 76cqw;
+  font-size: 24px;
   -webkit-text-stroke: 0;
+}
+.hand .piece:has(+ b) {
+  transform: translate(-3px, -3px);
 }
 .hand .picked {
   transform: translateY(-6px);
@@ -858,19 +861,26 @@ th {
     gap: 4px;
   }
   .hand {
-    height: 39px;
-    font-size: 10px;
+    height: 44px;
+    font-size: 11px;
     padding: 0 6px;
     gap: 3px;
   }
-  .hand span {
+  .hand > .hand-label {
     padding-right: 5px;
     margin-right: 0;
   }
   .hand button {
-    max-width: 26px;
+    width: 36px;
+    height: 40px;
   }
-  .hand.full span {
+  .hand .piece {
+    width: 28px;
+  }
+  .hand .piece strong {
+    font-size: 21px;
+  }
+  .hand.full > .hand-label {
     display: none;
   }
   aside {
@@ -915,9 +925,7 @@ th {
   .avatar {
     width: 32px;
   }
-  .hand:not(.empty) span {
-    display: none;
-  }
+
   .person {
     gap: 4px;
   }

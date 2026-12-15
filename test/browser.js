@@ -178,6 +178,44 @@ try {
     null,
     { timeout: 8000 },
   );
+  for (const [width, hand, count] of [
+    [375, "5Pn", 1],
+    [320, "RBG2S2N2L12Prb3g2s2n2l6p", 7],
+    [390, "RBG2S2N2L12Prb3g2s2n2l6p", 7],
+  ]) {
+    await mobile.setViewportSize({ width, height: 844 });
+    await mobile.evaluate(
+      (hand) =>
+        localStorage.setItem(
+          "shogun-saved",
+          JSON.stringify({
+            start: "4k4/9/9/9/9/9/9/9/4K4 b " + hand + " 1",
+            moves: [],
+            config: { black: "continued", white: "yane", level: 21, ms: 1000 },
+          }),
+        ),
+      hand,
+    );
+    await mobile.tap("#load");
+    await mobile.tap("#saved");
+    for (const id of ["north", "south"]) {
+      const pieces = mobile.locator("#" + id + " .hand .piece");
+      assert.equal(await pieces.count(), count);
+      assert(
+        await pieces.evaluateAll((nodes) =>
+          nodes.every((node) => {
+            const box = node.getBoundingClientRect();
+            return box.width >= 26 && box.left >= 0 && box.right <= innerWidth;
+          }),
+        ),
+      );
+    }
+    if (count === 1) {
+      assert.equal(await mobile.innerText("#north .hand strong"), "桂");
+      assert.equal(await mobile.innerText("#south .hand strong"), "歩");
+      assert.equal(await mobile.innerText("#south .hand b"), "5");
+    }
+  }
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

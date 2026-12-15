@@ -221,7 +221,7 @@ function players() {
         : "";
     if (end && !review)
       state = end.winner === c ? "勝利" : end.winner ? "敗北" : "引き分け";
-    el.innerHTML = `<div class="person"><div class="avatar ${h ? "human" : ""}"></div><div><div class="name">${name}${title}</div><div class="clock">${names[c]}　${icon("clock-3")}<span id="time-${c}"></span>${state ? `<span class="turn">${state}</span>` : ""}</div></div></div><div class="hand ${!types.length ? "empty" : types.length > 4 ? "full" : ""}"><span>持ち駒</span>${types.length ? types.map((t) => `<button title="${pieceTypeToStringForBoard(t)}を打つ" class="${selected === t && turn() === c ? "picked" : ""}" data-t="${t}">${piece(t)}${hand.count(t) > 1 ? `<b>${hand.count(t)}</b>` : ""}</button>`).join("") : "<em>なし</em>"}</div>`;
+    el.innerHTML = `<div class="person"><div class="avatar ${h ? "human" : ""}"></div><div><div class="name">${name}${title}</div><div class="clock">${names[c]}　${icon("clock-3")}<span id="time-${c}"></span>${state ? `<span class="turn">${state}</span>` : ""}</div></div></div><div class="hand ${!types.length ? "empty" : types.length > 4 ? "full" : ""}"><span class="hand-label">持ち駒</span>${types.length ? types.map((t) => `<button aria-label="${names[c]}の持ち駒 ${pieceTypeToStringForBoard(t)}${hand.count(t)}枚" title="${pieceTypeToStringForBoard(t)}を打つ" class="${selected === t && turn() === c ? "picked" : ""}" data-t="${t}">${piece(t)}${hand.count(t) > 1 ? `<b>${hand.count(t)}</b>` : ""}</button>`).join("") : "<em>なし</em>"}</div>`;
     el.querySelectorAll("button").forEach(
       (btn) =>
         (btn.onclick = () => {
