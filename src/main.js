@@ -21,7 +21,14 @@ import {
   side,
   pvText,
 } from "./game.js";
-import { think, release, stop, baseline, engineNames } from "./client.js";
+import {
+  think,
+  release,
+  stop,
+  supportsYane,
+  baseline,
+  engineNames,
+} from "./client.js";
 const $ = (id) => document.getElementById(id);
 const icon = (name) =>
   `<svg class="icon" aria-hidden="true"><use href="./engine/icons.svg#${name}"/></svg>`;
@@ -142,7 +149,7 @@ let r = new Record(),
   scores = {},
   running = false,
   analysis = false;
-let config = { black: "human", white: "base", level: 10, ms: 1000 },
+let config = { black: "human", white: baseline(), level: 10, ms: 1000 },
   eco = false,
   model = {},
   history = [];
@@ -153,8 +160,7 @@ const pos = () => r.position;
 const turn = () => pos().color;
 const human = () => config[turn()] === "human";
 const active = () => !paused && !review && !end;
-const opponent = (c) =>
-  engineNames[config[c] === "base" ? baseline() : config[c]];
+const opponent = (c) => engineNames[config[c]];
 const usis = () => r.moves.slice(1).map((n) => n.move.usi);
 const clock = () => {
   const now = performance.now();
@@ -332,12 +338,7 @@ function renderStats() {
   $("stats").innerHTML =
     `<span>探索深度　${info?.depth ?? "―"} 手</span><span>${info?.nps?.toLocaleString("ja-JP") ?? "―"} NPS</span>`;
   $("details").textContent =
-    engineNames[
-      info?.engine ||
-        (["custom", "study"].includes(config[turn()])
-          ? config[turn()]
-          : baseline())
-    ];
+    engineNames[info?.engine || (human() ? baseline() : config[turn()])];
 }
 const note = (i) => {
   if (!scores[i] || !scores[i - 1]) return "";
@@ -384,8 +385,16 @@ function render(put = false) {
   );
   $("hint").disabled = (!!end && ply() === r.length) || (!human() && active());
 }
+let movePlayers = [];
 function snapshot() {
-  return { moves: usis(), start: r.initialPosition.sfen, end, config, times };
+  return {
+    moves: usis(),
+    start: r.initialPosition.sfen,
+    end,
+    config,
+    times,
+    movePlayers,
+  };
 }
 function persist(key = "current") {
   try {
@@ -395,10 +404,11 @@ function persist(key = "current") {
     return false;
   }
 }
-function commit(m) {
+function commit(m, player = "human") {
   cancel();
   clock();
   if (!r.append(m)) return toast("その手は指せません");
+  movePlayers[ply() - 1] = player;
   tap();
   end = ending(r);
   persist();
@@ -445,7 +455,7 @@ async function schedule(forceHint = false) {
   renderStats();
   const start = performance.now();
   const data = await think(
-    request(r, ai ? config[turn()] : "base", ms, level),
+    request(r, ai ? config[turn()] : baseline(), ms, level),
     (x) => {
       if (generation === id) {
         info = x;
@@ -455,10 +465,23 @@ async function schedule(forceHint = false) {
   );
   if (generation !== id) return;
   running = false;
-  if (!data) {
-    paused = ai;
+  if (!data) return;
+  if (data.error) {
+    const message = engineNames[data.engine] + "　" + data.error;
+    if (!ai) return toast(message);
+    paused = true;
     render();
-    return toast("探索できませんでした");
+    if (dialog.open) return toast(message + "「再開」で再試行できます。");
+    modal(
+      "対局を一時停止しました",
+      '<p id="engineError"></p><div class="actions"><button id="retry" class="primary">同じAIで再試行</button></div>',
+    );
+    $("engineError").textContent = message;
+    $("retry").onclick = () => {
+      dialog.close();
+      resume();
+    };
+    return;
   }
   info = scores[ply()] = data;
   renderStats();
@@ -484,9 +507,12 @@ async function schedule(forceHint = false) {
     render();
     return toast("AIの応手を検証できないため停止しました");
   }
-  if (level < 10 && Math.random() < (10 - level) / 12)
+  let player = data.engine;
+  if (level < 10 && Math.random() < (10 - level) / 12) {
     m = moves[Math.floor(Math.random() * moves.length)];
-  commit(m);
+    player = "random";
+  }
+  commit(m, player);
 }
 function showHint() {
   hint = moves.find((m) => m.usi === info?.pv?.[0]);
@@ -565,6 +591,7 @@ $("undo").onclick = () => {
   do {
     r.removeCurrentMove();
   } while (ply() && !human() && [config.white, config.black].includes("human"));
+  movePlayers = movePlayers.slice(0, r.length);
   scores = {};
   end = null;
   paused = ![config.white, config.black].includes("human");
@@ -587,7 +614,11 @@ const select = (id, label, items, value) =>
 function setup() {
   const options = [
     ["human", "人間"],
-    ["base", engineNames[baseline()] + "（基準AI）"],
+    [
+      "yane",
+      supportsYane ? "やねうら王（水匠Petite）" : "やねうら王（利用不可）",
+    ],
+    ["z", "Z Shogi"],
     ["custom", "SHOGUN（独自AI）"],
     ["study", "研究版（プロ棋譜学習）"],
   ];
@@ -615,7 +646,22 @@ function setup() {
       ) +
       `<p>対局中の棋譜は新しい対局で上書きされます。${eco ? "省電力設定中は最大0.5秒です。" : ""}</p><div class="actions"><button id="start" class="primary">対局開始</button></div>`,
   );
+  if (!supportsYane) {
+    for (const id of ["black", "white"]) {
+      const el = $(id);
+      el.querySelector('[value="yane"]').disabled = true;
+      if (el.value === "yane") el.value = "z";
+    }
+    $("start").parentElement.before(
+      Object.assign(document.createElement("p"), {
+        textContent:
+          "共有メモリが使えないため、やねうら王は選べません。ページの再読み込みをお試しください。",
+      }),
+    );
+  }
   $("start").onclick = () => {
+    stop();
+    movePlayers = [];
     cancel();
     dialog.close();
     config = {
@@ -669,7 +715,7 @@ $("settings").onclick = () => {
 $("details").onclick = () => {
   modal(
     "探索の詳細",
-    `<p>${$("details").textContent} ・ ${info?.book ? "定跡" : (info?.depth ?? "―")} 手読み ・ ${info?.nodes?.toLocaleString() ?? "―"} 局面</p><p>${pvText(pos(), info?.pv || []).join("　") || "解析結果はまだありません"}</p><p>評価値は先手が有利ならプラス。表示勝率は評価値をロジスティック関数で変換した目安で、実測勝率ではありません。NPSはエンジンが報告した毎秒の探索局面数です。</p><p>基準AI　${baseline() === "yane" ? "やねうら王 ＋ 水匠Petite NNUE" : "Z Shogi NNUE（単一スレッド）"}<br>独自AI　SHOGUN 第${model.version || 0}世代</p>`,
+    `<p>${$("details").textContent} ・ ${info?.book ? "定跡" : (info?.depth ?? "―")} 手読み ・ ${info?.nodes?.toLocaleString() ?? "―"} 局面</p><p>${pvText(pos(), info?.pv || []).join("　") || "解析結果はまだありません"}</p><p>評価値は先手が有利ならプラス。表示勝率は評価値をロジスティック関数で変換した目安で、実測勝率ではありません。NPSはエンジンが報告した毎秒の探索局面数です。</p><p>ヒント・解析用AI　${baseline() === "yane" ? "やねうら王 ＋ 水匠Petite NNUE" : "Z Shogi NNUE（単一スレッド）"}<br>独自AI　SHOGUN 第${model.version || 0}世代</p>`,
   );
 };
 function saveAs(format) {
@@ -712,11 +758,22 @@ $("save").onclick = () => {
 };
 function loadGame(x) {
   cancel();
+  stop();
+  movePlayers = x.movePlayers || [];
   r = x.r;
   end = x.end;
   scores = {};
   times = x.times || { black: 0, white: 0 };
   config = x.config || { ...config, black: "human", white: "human" };
+  for (const side of ["black", "white"])
+    if (config[side] === "base") {
+      config[side] = baseline();
+      toast(
+        "旧形式の棋譜です。再開時の基準AIは" +
+          engineNames[config[side]] +
+          "です。",
+      );
+    }
   dialog.close();
   jump(r.length);
 }
@@ -796,10 +853,10 @@ function research() {
         break;
       }
       $("analysisBody").textContent = `解析中　${i} / ${steps.length} 手`;
-      const data = await think(request(copy, "base", 180));
+      const data = await think(request(copy, baseline(), 180));
       if (id !== generation) return;
-      if (!data) {
-        $("analysisBody").textContent = "探索を中断しました";
+      if (!data || data.error) {
+        $("analysisBody").textContent = data?.error || "探索を中断しました";
         analysis = false;
         $("analyze").textContent = "再試行";
         $("openKifu").disabled = false;
@@ -819,12 +876,32 @@ dialog.addEventListener("close", () => {
     render();
   }
 });
+function playerName(ply) {
+  const key = movePlayers[ply - 1];
+  return key === "human"
+    ? "人間"
+    : key === "random"
+      ? "ランダム"
+      : Object.hasOwn(engineNames, key)
+        ? engineNames[key]
+        : "記録なし";
+}
 function graph(scored) {
   return `<p>${r.length}手 ・ 先手評価値（±1500）</p>${chart(
     scored.map((n) => scores[n.ply].cp * side(n.nextColor)),
     -1500,
     1500,
-  )}<p>全手解析で同じ基準AIを使って再評価します。評価が180以上下がれば疑問手、500以上で悪手の目安です。</p><div class="report"><table><tr><th>手数</th><th>指し手</th><th>先手評価</th><th>判定</th><th>推奨手</th></tr>${scored.map((n) => `<tr><td>${n.ply}</td><td>${n.displayText}</td><td>${scores[n.ply].cp * side(n.nextColor)}</td><td>${note(n.ply)}</td><td>${scores[n.ply - 1]?.pv?.length ? pvText(Position.newBySFEN(n.prev.sfen), scores[n.ply - 1].pv.slice(0, 1))[0] || "―" : "―"}</td></tr>`).join("")}</table></div>`;
+  )}${
+    r.length
+      ? `<details><summary>各手の対局者</summary><div class="report"><table>${r.moves
+          .slice(1)
+          .map(
+            (n) =>
+              `<tr><td>${n.ply}</td><td>${n.displayText}</td><td>${playerName(n.ply)}</td></tr>`,
+          )
+          .join("")}</table></div></details>`
+      : ""
+  }<p>全手解析で同じ基準AIを使って再評価します。評価が180以上下がれば疑問手、500以上で悪手の目安です。</p><div class="report"><table><tr><th>手数</th><th>指し手</th><th>先手評価</th><th>判定</th><th>推奨手</th></tr>${scored.map((n) => `<tr><td>${n.ply}</td><td>${n.displayText}</td><td>${scores[n.ply].cp * side(n.nextColor)}</td><td>${note(n.ply)}</td><td>${scores[n.ply - 1]?.pv?.length ? pvText(Position.newBySFEN(n.prev.sfen), scores[n.ply - 1].pv.slice(0, 1))[0] || "―" : "―"}</td></tr>`).join("")}</table></div>`;
 }
 $("research").onclick = research;
 $("growth").onclick = async () => {
@@ -866,8 +943,8 @@ $("growth").onclick = async () => {
             r: record,
             end: { winner: game.winner, reason: game.reason },
             config: {
-              black: game.challenger === "black" ? "custom" : "base",
-              white: game.challenger === "white" ? "custom" : "base",
+              black: game.challenger === "black" ? "custom" : "yane",
+              white: game.challenger === "white" ? "custom" : "yane",
               level: 21,
               ms: data.matches[i].ms,
             },

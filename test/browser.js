@@ -23,7 +23,7 @@ const move = async (a, b) => {
 const text = (id) => page.locator("#" + id).innerText();
 const wait = (id, word) =>
   page.waitForFunction(
-    ([id, w]) => document.getElementById(id).innerText.includes(w),
+    ([id, w]) => document.getElementById(id)?.innerText.includes(w),
     [id, word],
   );
 async function open() {
@@ -33,6 +33,22 @@ async function open() {
   console.log("engine", await text("details"), await text("stats"));
 }
 try {
+  await page.addInitScript(() => {
+    window.Worker = class extends Worker {
+      postMessage(request) {
+        if (request.engine === "yane" && window.failOnce) {
+          window.failOnce = false;
+          queueMicrotask(() =>
+            this.dispatchEvent(
+              new MessageEvent("message", { data: { failure: true } }),
+            ),
+          );
+          return;
+        }
+        super.postMessage(request);
+      }
+    };
+  });
   await open();
   assert.equal(await page.locator("#board button").count(), 81);
   assert.equal(await page.locator("#board .piece").count(), 40);
@@ -73,7 +89,7 @@ try {
   await page.click('[data-game="0-0"]');
   await click("last");
   await click("newGame");
-  await page.selectOption("#black", "base");
+  await page.selectOption("#black", "yane");
   await page.selectOption("#white", "human");
   await page.selectOption("#level", "21");
   await page.selectOption("#ms", "60000");
@@ -86,11 +102,23 @@ try {
   await page.selectOption("#level", "10");
   await page.selectOption("#ms", "500");
   await page.selectOption("#black", "study");
-  await page.selectOption("#white", "base");
+  await page.selectOption("#white", "yane");
+  await page.evaluate(() => {
+    window.failOnce = true;
+  });
   await click("start");
+  await wait("engineError", "やねうら王");
+  assert.equal(await text("count"), "1 手");
+  assert.match(await text("north"), /やねうら王/);
+  await click("retry");
   await wait("count", "2 手");
   await click("resign");
   await wait("resign", "再開");
+  const game = await page.evaluate(() =>
+    JSON.parse(localStorage["shogun-current"]),
+  );
+  assert.deepEqual(game.movePlayers.slice(0, 2), ["study", "yane"]);
+  assert.equal(game.config.white, "yane");
   for (const width of [320, 390, 768, 912, 1366]) {
     await page.setViewportSize({ width, height: 844 });
     assert(

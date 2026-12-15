@@ -5,11 +5,13 @@ self.onmessage = async ({ data }) => {
   try {
     const report = (info) => postMessage({ info });
     if (["custom", "study"].includes(data.engine)) {
+      postMessage({ ready: true });
       postMessage({
         result: search(data.sfen, { ...data, ...data.model, report }),
       });
       return;
     }
+    if (data.engine !== "z") throw Error("Unknown engine");
     if (!z) {
       const { Engine } = await import("zshogi");
       z = await Engine.init();

@@ -10,6 +10,7 @@ self.onmessage = async ({ data }) => {
       });
       engine.reset();
     }
+    postMessage({ ready: true });
     const result = await engine.go({
       ...data,
       report: (info) => postMessage({ info }),

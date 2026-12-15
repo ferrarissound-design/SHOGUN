@@ -4,77 +4,92 @@ export const engineNames = {
   custom: "SHOGUN",
   study: "SHOGUN 研究版",
 };
-let supportsYane =
-  self.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined";
+export const supportsYane =
+  !!self.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined";
 export const baseline = () => (supportsYane ? "yane" : "z");
-let worker, kind, cancel;
-export function stop() {
-  cancel?.();
-  worker?.terminate();
-  worker = null;
-}
+
+// Keep the two worker types warm across alternating turns. Only one searches at a time.
+const workers = new Map();
+let cancel;
 export function release() {
-  if (cancel) stop();
+  cancel?.();
+}
+export function stop() {
+  release();
+  for (const worker of workers.values()) worker.terminate();
+  workers.clear();
 }
 export function think(request, update) {
-  let engine = request.engine === "base" ? baseline() : request.engine;
-  if (!worker || engine !== kind) {
-    stop();
-    worker =
-      engine === "yane"
-        ? new Worker("./worker.js")
-        : new Worker(new URL("./worker.js", import.meta.url), {
-            type: "module",
-          });
-    kind = engine;
-  }
+  release();
+  const engine = request.engine;
+  if (engine === "yane" && !supportsYane)
+    return Promise.resolve({
+      error:
+        "この環境では共有メモリが使えません。ページを再読み込みしてください。",
+      engine,
+    });
+  const key = engine === "yane" ? "yane" : "module";
   return new Promise((resolve) => {
-    let last, timer;
-    const current = worker;
-    const done = (result) => {
+    let worker = workers.get(key),
+      timer,
+      finished = false,
+      last;
+    function done(result, discard = false) {
+      if (finished) return;
+      finished = true;
       clearTimeout(timer);
       cancel = null;
+      if (worker) {
+        worker.onmessage = worker.onerror = worker.onmessageerror = null;
+        if (discard) {
+          workers.delete(key);
+          worker.terminate();
+        }
+      }
       resolve(result && { ...result, engine });
-    };
-    cancel = () => done(null);
-    const fallback = () => {
-      if (worker !== current) return;
-      if (engine === "yane") supportsYane = false;
-      cancel = null;
-      clearTimeout(timer);
-      stop();
-      if (engine === "custom") return done(null);
-      resolve(
-        think(
-          { ...request, engine: engine === "yane" ? "z" : "custom" },
-          update,
-        ),
-      );
-    };
-    worker.onerror = (e) => {
-      console.warn("Worker", engine, e.message);
-      fallback();
-    };
-    worker.onmessage = ({ data }) => {
-      if (current !== worker) return;
-      if (data.failure) return fallback();
-      if (data.ready) {
-        clearTimeout(timer);
-        timer = setTimeout(timeout, request.ms + 40);
-      }
-      if (data.info) {
-        last = data.info;
-        update?.({ ...last, engine });
-      }
-      if (data.result) done(data.result);
-    };
-    function timeout() {
-      if (last) {
-        done(last);
-        stop();
-      } else fallback();
     }
-    timer = setTimeout(timeout, request.ms + (engine === "z" ? 6000 : 2500));
-    worker.postMessage(request);
+    const fail = (error) => done({ error }, true);
+    cancel = () => done(null, true);
+    try {
+      if (!worker) {
+        worker =
+          key === "yane"
+            ? new Worker("./worker.js")
+            : new Worker(new URL("./worker.js", import.meta.url), {
+                type: "module",
+              });
+        workers.set(key, worker);
+      }
+      worker.onerror = worker.onmessageerror = () =>
+        fail("エンジンの実行中にエラーが発生しました。");
+      worker.onmessage = ({ data }) => {
+        if (finished) return;
+        if (data.failure)
+          return fail("エンジンの初期化または探索に失敗しました。");
+        if (data.ready) {
+          clearTimeout(timer);
+          // Z Shogi's synchronous depth search needs an external cutoff.
+          timer = setTimeout(
+            () => {
+              if (engine === "z" && last) done(last, true);
+              else fail("思考時間を過ぎても応答がありません。");
+            },
+            request.ms + (engine === "z" ? 40 : 1500),
+          );
+        }
+        if (data.info) {
+          last = data.info;
+          update?.({ ...last, engine });
+        }
+        if (data.result) done(data.result);
+      };
+      timer = setTimeout(
+        () => fail("起動が15秒以内に完了しませんでした。"),
+        15000,
+      );
+      worker.postMessage(request);
+    } catch {
+      fail("エンジンを起動できませんでした。");
+    }
   });
 }
