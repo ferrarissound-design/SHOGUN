@@ -311,8 +311,10 @@ $("board").onclick = (e) => {
 function renderStats() {
   const cp = (info?.cp || 0) * side(turn());
   const percent = Math.round(100 / (1 + Math.exp(-cp / 600)));
+  const rated = Number.isFinite(info?.cp);
   $("odds").innerHTML =
-    `<span>先手 <b>${percent}%</b></span><span><b>${100 - percent}%</b> 後手</span>`;
+    `<span>先手 <b>${rated ? percent + "%" : "―"}</b></span><span><b>${rated ? 100 - percent + "%" : "―"}</b> 後手</span>`;
+  $("bar").style.visibility = rated ? "visible" : "hidden";
   $("bar").firstElementChild.style.width = percent + "%";
   const label =
     Math.abs(cp) < 150

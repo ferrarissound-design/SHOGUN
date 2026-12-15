@@ -209,3 +209,33 @@ test("互角で同じ局面に戻る定跡を優先せず、詰みを優先す�
     "G*5b",
   );
 });
+test("相手だけが駒組みを進める角の往復を抑える", () => {
+  const r = restore(
+    ["8h7i", "7c7d"],
+    "lnsgkgsnl/7b1/p1pppp1pp/6p2/9/1r5P1/P1PPPPP1P/1BGSKS1R1/LN3G1NL b Pp 1",
+  );
+  const options = {
+    weights: JSON.parse(readFileSync("results/continued.json")).weights,
+    maxDepth: 1,
+    ms: Infinity,
+  };
+  const sfen = r.position.sfen;
+  assert.equal(search(sfen, options).move, "7i8h");
+  const discouraged = [];
+  const result = search(sfen, {
+    ...options,
+    recent: recentPlay(r),
+    discouraged,
+  });
+  assert(discouraged.includes("7i8h"));
+  assert.notEqual(result.move, "7i8h");
+  assert(has(sfen, result.move));
+  // A pawn drop attacking the bishop makes the retreat necessary.
+  play(r, "7i8h");
+  play(r, "P*8g");
+  const key = r.position.sfen;
+  assert(
+    search(key, { ...options, recent: recentPlay(r), book: { [key]: "8h7i" } })
+      .book,
+  );
+});

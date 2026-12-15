@@ -53,7 +53,8 @@ export function legal(p, tactical = false) {
 }
 // Walk only the active line, including when resuming a saved game.
 export function recentPlay(record) {
-  const positions = [],
+  const quietMoves = [],
+    positions = [],
     lostPawns = [];
   for (
     let reply = record.current;
@@ -62,6 +63,16 @@ export function recentPlay(record) {
   ) {
     const own = reply.prev;
     positions.push(own.sfen);
+    const m = own.move;
+    quietMoves.push(
+      m?.from instanceof Square &&
+        !m.capturedPieceType &&
+        !m.promote &&
+        !own.isCheck &&
+        !own.prev?.isCheck
+        ? m.usi
+        : null,
+    );
     if (
       own.move?.usi?.startsWith("P*") &&
       reply.move?.capturedPieceType === "pawn" &&
@@ -71,7 +82,7 @@ export function recentPlay(record) {
     )
       lostPawns.push(own.move.usi);
   }
-  return { positions, lostPawns };
+  return { positions, lostPawns, quietMoves };
 }
 export function ending(r, moves = legal(r.position)) {
   const p = r.position;

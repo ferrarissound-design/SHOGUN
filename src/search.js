@@ -87,7 +87,7 @@ const rank = (m) =>
   (m.promote ? 3000 : 0) -
   (m.capturedPieceType ? value[m.pieceType] : 0);
 // Root only. The candidate has already been played. Do not forbid sacrifices.
-function repetitionCost(p, m, recent, avoidDraw) {
+function repetitionCost(p, m, recent, avoidDraw, retreat) {
   if (p.checked) return 0;
   const lost = recent.lostPawns;
   if (
@@ -99,15 +99,19 @@ function repetitionCost(p, m, recent, avoidDraw) {
   ) {
     return lost.includes(m.usi) ? 135 : 70;
   }
-  if (
-    !avoidDraw ||
-    m.capturedPieceType ||
-    m.promote ||
-    !(m.from instanceof Square)
-  )
-    return 0;
+  if (m.capturedPieceType || m.promote || !(m.from instanceof Square)) return 0;
+  // The opponent can improve their position while our piece shuttles back and forth.
+  // Never discourage escaping an attack just because it retraces a move.
+  if (retreat) return 0;
+  const [last, prior] = recent.quietMoves || [];
+  const backtrack = last === m.to.usi + m.from.usi;
+  const tempo = backtrack ? (prior === m.usi ? 90 : 40) : 0;
+  if (!avoidDraw) return tempo;
   const key = p.sfen;
-  return 30 * recent.positions.filter((sfen) => sfen === key).length;
+  return Math.max(
+    tempo,
+    30 * recent.positions.filter((sfen) => sfen === key).length,
+  );
 }
 export function search(
   sfen,
@@ -188,10 +192,14 @@ export function search(
   }
   // Prefer immediate mates, including non-capturing drops, even at shallow depth.
   for (const m of initial) {
+    const retreat =
+      useHistory &&
+      m.from instanceof Square &&
+      p.board.hasPower(m.from, reverseColor(p.color));
     p.doMove(m, { ignoreValidation: true });
     const mate = p.checked && !legal(p).length;
     if (useHistory) {
-      const cost = repetitionCost(p, m, recent, avoidDraw);
+      const cost = repetitionCost(p, m, recent, avoidDraw, retreat);
       if (cost) costs.set(m.usi, cost);
     }
     p.undoMove(m);
